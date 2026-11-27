@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c2410c">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>PDF Toolkit</title>
 <meta name="description" content="Convert images to PDF, merge, extract, remove and rotate PDF pages. Runs entirely in your browser.">
 <script src="lib/pdf-lib.min.js"></script>
@@ -232,6 +235,9 @@ run("rot",async()=>{
   idx.forEach(i=>{const p=doc.getPage(i);p.setRotation(degrees((p.getRotation().angle+d)%360));});
   await save("rot","rotated.pdf",await doc.save());
 });
+</script>
+  <script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
