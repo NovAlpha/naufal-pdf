@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PDF Toolkit</title>
+<meta name="description" content="Convert images to PDF, merge, extract, remove and rotate PDF pages. Runs entirely in your browser.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+:root{--bg:#faf8f5;--card:#fff;--ink:#1d1b18;--mut:#6f6a62;--line:#e4dfd7;--acc:#c2410c;--accink:#fff;--ok:#15803d;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171513;--card:#211e1b;--ink:#f1ede6;--mut:#a39d93;--line:#38342f;--acc:#fb923c;--accink:#1d1b18;--ok:#4ade80}}
+:root[data-theme="dark"]{--bg:#171513;--card:#211e1b;--ink:#f1ede6;--mut:#a39d93;--line:#38342f;--acc:#fb923c;--accink:#1d1b18;--ok:#4ade80}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:24px;margin:8px 0 2px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.tab{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel.on{display:block}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:22px 12px;text-align:center;color:var(--mut);cursor:pointer}
+.drop.over{border-color:var(--acc);color:var(--ink)}
+.drop input{display:none}
+ul{list-style:none;margin:12px 0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+li img{width:44px;height:44px;object-fit:cover;border-radius:6px;flex:none;background:var(--line)}
+li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+li .n small{display:block;color:var(--mut)}
+.ib{border:1px solid var(--line);background:none;color:var(--ink);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);flex:1;min-width:130px}
+select,input[type=text],input[type=number]{font:inherit;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.go{width:100%;border:0;background:var(--acc);color:var(--accink);font:inherit;font-weight:600;padding:13px;border-radius:10px;cursor:pointer}
+.go:disabled{opacity:.45;cursor:not-allowed}
+.msg{min-height:22px;margin-top:10px;font-size:14px;color:var(--mut)}
+.msg.ok{color:var(--ok)}
+.msg.err{color:#dc2626}
+</style>
+</head>
+<body>
+<main>
+<h1>PDF Toolkit</h1>
+<p class="sub">Everything runs in your browser. Your files never leave your device.</p>
+
+<div class="tabs" role="tablist" id="tabs"></div>
+
+<!-- Images to PDF -->
+<section class="panel" id="p-img">
+<label class="drop" data-drop="img"><input type="file" accept="image/*" multiple>Tap to choose images, or drop them here</label>
+<ul id="l-img"></ul>
+<div class="row">
+<label class="f">Page size<select id="o-size"><option value="a4">A4</option><option value="letter">US Letter</option><option value="fit">Fit to image</option></select></label>
+<label class="f">Margin<select id="o-margin"><option value="0">None</option><option value="24" selected>Small</option><option value="48">Large</option></select></label>
+</div>
+<button class="go" id="g-img" disabled>Create PDF</button><div class="msg" id="m-img"></div>
+</section>
+
+<!-- Merge -->
+<section class="panel" id="p-merge">
+<label class="drop" data-drop="merge"><input type="file" accept="application/pdf" multiple>Tap to choose PDFs to merge</label>
+<ul id="l-merge"></ul>
+<button class="go" id="g-merge" disabled>Merge PDFs</button><div class="msg" id="m-merge"></div>
+</section>
+
+<!-- Extract / remove -->
+<section class="panel" id="p-pages">
+<label class="drop" data-drop="pages"><input type="file" accept="application/pdf">Tap to choose a PDF</label>
+<ul id="l-pages"></ul>
+<div class="row">
+<label class="f">Action<select id="o-act"><option value="keep">Keep only these pages</option><option value="remove">Remove these pages</option></select></label>
+<label class="f">Pages (e.g. 1-3, 5, 8-)<input type="text" id="o-range" placeholder="1-3, 5"></label>
+</div>
+<button class="go" id="g-pages" disabled>Create PDF</button><div class="msg" id="m-pages"></div>
+</section>
+
+<!-- Rotate -->
+<section class="panel" id="p-rot">
+<label class="drop" data-drop="rot"><input type="file" accept="application/pdf">Tap to choose a PDF</label>
+<ul id="l-rot"></ul>
+<div class="row">
+<label class="f">Rotate<select id="o-deg"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° counter-clockwise</option></select></label>
+<label class="f">Pages (blank = all)<input type="text" id="o-rrange" placeholder="all"></label>
+</div>
+<button class="go" id="g-rot" disabled>Rotate PDF</button><div class="msg" id="m-rot"></div>
+</section>
+</main>
+
+<script>
+const {PDFDocument, degrees} = PDFLib;
+const TABS = [["img","Images → PDF"],["merge","Merge"],["pages","Extract / remove"],["rot","Rotate"]];
+const files = {img:[],merge:[],pages:[],rot:[]};
+const multi = {img:true,merge:true,pages:false,rot:false};
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const kb = n => n>1048576 ? (n/1048576).toFixed(1)+" MB" : Math.max(1,Math.round(n/1024))+" KB";
+
+// Tabs
+const tabs = $("tabs");
+TABS.forEach(([k,t],i)=>{
+  const b=document.createElement("button");b.className="tab";b.textContent=t;b.setAttribute("role","tab");b.dataset.k=k;
+  b.onclick=()=>show(k);tabs.appendChild(b);
+});
+function show(k){
+  tabs.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.k===k));
+  TABS.forEach(([x])=>$("p-"+x).classList.toggle("on",x===k));
+}
+show("img");
+
+// Drop zones
+document.querySelectorAll(".drop").forEach(z=>{
+  const k=z.dataset.drop, inp=z.querySelector("input");
+  inp.onchange=()=>{add(k,[...inp.files]);inp.value="";};
+  ["dragenter","dragover"].forEach(e=>z.addEventListener(e,ev=>{ev.preventDefault();z.classList.add("over")}));
+  ["dragleave","drop"].forEach(e=>z.addEventListener(e,ev=>{ev.preventDefault();z.classList.remove("over")}));
+  z.addEventListener("drop",ev=>add(k,[...ev.dataTransfer.files]));
+});
+
+function add(k,list){
+  const ok = k==="img" ? list.filter(f=>f.type.startsWith("image/")) : list.filter(f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name));
+  if(!ok.length){msg(k,"No supported files selected.","err");return;}
+  files[k] = multi[k] ? files[k].concat(ok) : [ok[0]];
+  msg(k,"");render(k);
+}
+function render(k){
+  const ul=$("l-"+k); ul.innerHTML="";
+  files[k].forEach((f,i)=>{
+    const li=document.createElement("li");
+    const thumb = k==="img" ? `<img alt="" src="${URL.createObjectURL(f)}">` : "";
+    li.innerHTML=`${thumb}<span class="n">${esc(f.name)}<small>${kb(f.size)}</small></span>`+
+      (multi[k]?`<button class="ib" data-a="up" aria-label="Move up">↑</button><button class="ib" data-a="dn" aria-label="Move down">↓</button>`:"")+
+      `<button class="ib" data-a="rm" aria-label="Remove">✕</button>`;
+    li.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      const a=b.dataset.a,arr=files[k];
+      if(a==="rm")arr.splice(i,1);
+      else if(a==="up"&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]];
+      else if(a==="dn"&&i<arr.length-1)[arr[i+1],arr[i]]=[arr[i],arr[i+1]];
+      render(k);
+    });
+    ul.appendChild(li);
+  });
+  $("g-"+k).disabled = !files[k].length;
+}
+function msg(k,t,c){const m=$("m-"+k);m.textContent=t;m.className="msg "+(c||"");}
+
+// Save as a normal browser download
+function save(k,filename,bytes){
+  try{
+    const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    const a=document.createElement("a");a.href=url;a.download=filename;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    msg(k,"Done. "+filename+" ("+kb(bytes.length)+")","ok");
+  }catch(e){msg(k,"Couldn’t save the file: "+(e&&e.message||"unknown error"),"err");}
+}
+
+// Parse "1-3, 5, 8-" into 0-based indices
+function parseRange(s,total){
+  s=s.trim(); if(!s)return null;
+  const out=new Set();
+  for(const part of s.split(",")){
+    const m=part.trim().match(/^(\d*)\s*(-)?\s*(\d*)$/);
+    if(!m||(!m[1]&&!m[3]))throw new Error("Couldn’t read “"+part.trim()+"”");
+    let a=m[1]?+m[1]:1, b=m[2]?(m[3]?+m[3]:total):a;
+    if(!m[2]&&m[3])b=a=+m[3];
+    if(a<1||b>total||a>b)throw new Error("Pages must be between 1 and "+total);
+    for(let i=a;i<=b;i++)out.add(i-1);
+  }
+  return [...out].sort((x,y)=>x-y);
+}
+const load = f => f.arrayBuffer().then(b=>PDFDocument.load(b,{ignoreEncryption:true}));
+const run = (k,fn)=>$("g-"+k).onclick=async()=>{
+  const btn=$("g-"+k);btn.disabled=true;msg(k,"Working…");
+  try{await fn();}catch(e){msg(k,"Something went wrong: "+(e&&e.message||e),"err");}
+  btn.disabled=!files[k].length;
+};
+
+// Images -> PDF
+const SIZES={a4:[595.28,841.89],letter:[612,792]};
+run("img",async()=>{
+  const pdf=await PDFDocument.create(), margin=+$("o-margin").value, size=$("o-size").value;
+  for(const f of files.img){
+    const bmp=await createImageBitmap(f);
+    const cv=document.createElement("canvas");cv.width=bmp.width;cv.height=bmp.height;
+    const ctx=cv.getContext("2d");
+    const png=f.type==="image/png";
+    if(!png){ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);}
+    ctx.drawImage(bmp,0,0);
+    const blob=await new Promise(r=>cv.toBlob(r,png?"image/png":"image/jpeg",0.92));
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    const img=png?await pdf.embedPng(bytes):await pdf.embedJpg(bytes);
+    let [pw,ph]= size==="fit" ? [img.width+margin*2,img.height+margin*2] : SIZES[size];
+    if(size!=="fit" && (img.width>img.height)!==(pw>ph)) [pw,ph]=[ph,pw];
+    const page=pdf.addPage([pw,ph]);
+    const s=Math.min((pw-margin*2)/img.width,(ph-margin*2)/img.height,size==="fit"?1:Infinity);
+    const w=img.width*s,h=img.height*s;
+    page.drawImage(img,{x:(pw-w)/2,y:(ph-h)/2,width:w,height:h});
+    bmp.close&&bmp.close();
+  }
+  await save("img","images.pdf",await pdf.save());
+});
+
+// Merge
+run("merge",async()=>{
+  const out=await PDFDocument.create();
+  for(const f of files.merge){
+    const src=await load(f);
+    (await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));
+  }
+  await save("merge","merged.pdf",await out.save());
+});
+
+// Extract / remove
+run("pages",async()=>{
+  const src=await load(files.pages[0]), total=src.getPageCount();
+  const idx=parseRange($("o-range").value,total);
+  if(!idx)throw new Error("Enter the pages first (total pages: "+total+")");
+  const keep=$("o-act").value==="keep"?idx:src.getPageIndices().filter(i=>!idx.includes(i));
+  if(!keep.length)throw new Error("That would remove every page");
+  const out=await PDFDocument.create();
+  (await out.copyPages(src,keep)).forEach(p=>out.addPage(p));
+  await save("pages","pages.pdf",await out.save());
+});
+
+// Rotate
+run("rot",async()=>{
+  const doc=await load(files.rot[0]), total=doc.getPageCount();
+  const idx=parseRange($("o-rrange").value,total)||doc.getPageIndices(), d=+$("o-deg").value;
+  idx.forEach(i=>{const p=doc.getPage(i);p.setRotation(degrees((p.getRotation().angle+d)%360));});
+  await save("rot","rotated.pdf",await doc.save());
+});
+</script>
+</body>
+</html>
